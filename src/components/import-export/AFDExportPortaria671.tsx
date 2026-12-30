@@ -13,6 +13,7 @@ import { Download, FileText, Building2, Loader2 } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, parse, eachDayOfInterval } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { buildAfdLines } from '@/lib/afd';
+import { brasiliaPeriod } from '@/lib/brasiliaPeriod';
 
 interface CompanySettings {
   id: string;
@@ -93,13 +94,13 @@ export default function AFDExportPortaria671() {
     setLoading(true);
 
     try {
-      // Fetch time records for selected profiles and date range
+      const { startIso, endExclusiveIso } = brasiliaPeriod(startDate, endDate);
       const { data: timeRecords, error } = await supabase
         .from('time_records')
         .select('*')
         .in('profile_id', profilesToExport.map(p => p.id))
-        .gte('recorded_at', `${startDate}T00:00:00`)
-        .lte('recorded_at', `${endDate}T23:59:59`)
+        .gte('recorded_at', startIso)
+        .lt('recorded_at', endExclusiveIso)
         .order('recorded_at', { ascending: true });
 
       if (error) throw error;

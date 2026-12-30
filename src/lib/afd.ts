@@ -4,6 +4,7 @@
  * as colunas seguintes.
  */
 import { format } from 'date-fns';
+import { BRASILIA_TIME_ZONE } from './brasiliaPeriod';
 
 export interface AfdCompany {
   company_name: string;
@@ -45,8 +46,15 @@ const digits = (value: string | null, length: number) =>
 
 export const cleanCNPJ = (cnpj: string | null) => digits(cnpj, 14);
 export const cleanPIS = (pis: string | null) => digits(pis, 11);
-export const formatDateAFD = (date: Date) => format(date, 'ddMMyyyy');
-export const formatTimeAFD = (date: Date) => format(date, 'HHmm');
+
+const afdDate = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: BRASILIA_TIME_ZONE, day: '2-digit', month: '2-digit', year: 'numeric',
+});
+const afdTime = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: BRASILIA_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+export const formatDateAFD = (date: Date) => afdDate.format(date).replace(/\D/g, '');
+export const formatTimeAFD = (date: Date) => afdTime.format(date).replace(/\D/g, '');
 
 /** Monta as linhas do AFD: cabeçalho (1), empregados (2), marcações (3) e trailer (9). */
 export function buildAfdLines(input: AfdInput): string[] {
@@ -62,8 +70,9 @@ export function buildAfdLines(input: AfdInput): string[] {
       padRight(company.cei || '', 12),
       padRight(company.company_name || '', 150),
       padLeft(company.rep_number || '0', 17),
-      formatDateAFD(periodStart),
-      formatDateAFD(periodEnd),
+      // O período vem dos campos de data civil. Só geração e batidas são instantes.
+      format(periodStart, 'ddMMyyyy'),
+      format(periodEnd, 'ddMMyyyy'),
       formatDateAFD(generatedAt),
       formatTimeAFD(generatedAt),
     ].join('')

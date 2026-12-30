@@ -2,6 +2,7 @@
 // Usa o motor já testado (calculateDay) com o horário vigente de cada funcionário, feriados e
 // afastamentos aprovados.
 import { supabase } from '@/integrations/supabase/client';
+import { brasiliaPeriod } from './brasiliaPeriod';
 import { calculateDay, DEFAULT_ATTENDANCE_RULES, type DayCalculationResult, type PunchInput } from './timeCalculation';
 
 export interface PersonRow { id: string; full_name: string; registration_number: string | null; department: string | null; position: string | null; pis: string | null; cpf?: string | null; birth_date?: string | null; failed_login_attempts?: number | null; last_failed_login?: string | null }
@@ -28,12 +29,11 @@ export async function loadPeriod(from: string, to: string, opts: { department?: 
   const ids = (people as PersonRow[]).map((p) => p.id);
   if (!ids.length) return { people: [], days: [] };
 
-  const startIso = new Date(`${from}T00:00:00-03:00`).toISOString();
-  const endIso = new Date(`${to}T23:59:59-03:00`).toISOString();
+  const { startIso, endExclusiveIso } = brasiliaPeriod(from, to);
   const [sch, hol, rec, abs, scales] = await Promise.all([
     db.from('employee_schedules').select('profile_id, start_date, end_date, work_schedules(*)').in('profile_id', ids),
     db.from('holidays').select('date, end_date, is_recurring'),
-    db.from('time_records').select('profile_id, record_type, recorded_at, latitude, device_info').in('profile_id', ids).gte('recorded_at', startIso).lte('recorded_at', endIso).order('recorded_at'),
+    db.from('time_records').select('profile_id, record_type, recorded_at, latitude, device_info').in('profile_id', ids).gte('recorded_at', startIso).lt('recorded_at', endExclusiveIso).order('recorded_at'),
     db.from('employee_absences').select('profile_id, start_date, end_date, absence_type, reason').in('profile_id', ids).eq('status', 'approved').lte('start_date', to).gte('end_date', from),
     db.from('scheduled_scales').select('profile_id, scale_date, is_work_day').in('profile_id', ids).gte('scale_date', from).lte('scale_date', to),
   ]);

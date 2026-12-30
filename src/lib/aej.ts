@@ -2,15 +2,23 @@
 // 01 cabeçalho · 02 REP · 03 vínculos · 04 horários contratuais · 05 marcações · 06 matrícula
 // · 07 ausências · 08 programa de tratamento · 99 trailer com a contagem de cada tipo.
 import type { DayRow } from './attendancePeriod';
+import { BRASILIA_TIME_ZONE } from './brasiliaPeriod';
 
 const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 const clean = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[|\r\n]/g, ' ').trim();
 const hhmm = (t?: string | null) => (t ? t.slice(0, 5).replace(':', '') : '');
+const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: BRASILIA_TIME_ZONE });
+const localTime = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: BRASILIA_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+const twoDigits = (n: number) => String(n).padStart(2, '0');
 const local = (iso: string) => {
   const d = new Date(iso);
-  const date = d.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
-  const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
-  return `${date}T${time}:00-0300`;
+  const stamp = `${localDate.format(d)}T${localTime.format(d)}:00`;
+  // Compare os minutos civil e UTC do mesmo instante, inclusive na hora repetida ao fim do verão.
+  const offset = Date.parse(`${stamp}Z`) / 60_000 - Math.floor(d.getTime() / 60_000);
+  const minutes = Math.abs(offset);
+  return `${stamp}${offset < 0 ? '-' : '+'}${twoDigits(Math.floor(minutes / 60))}${twoDigits(minutes % 60)}`;
 };
 
 export interface AejInput {
