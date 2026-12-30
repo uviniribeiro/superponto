@@ -20,7 +20,7 @@ const build = (punches: { profile_id: string; recorded_at: string }[] = []) =>
     punches,
     periodStart: new Date(2026, 9, 1),
     periodEnd: new Date(2026, 9, 31),
-    generatedAt: new Date(2026, 10, 1, 9, 5),
+    generatedAt: new Date('2026-11-01T09:05:00-03:00'),
   });
 
 describe('helpers', () => {
@@ -60,13 +60,30 @@ describe('buildAfdLines', () => {
 
   it('gera marcações tipo 3, ignora perfis não exportados e fecha com trailer', () => {
     const lines = build([
-      { profile_id: 'a', recorded_at: new Date(2026, 9, 5, 8, 2).toISOString() },
-      { profile_id: 'z', recorded_at: new Date(2026, 9, 5, 8, 3).toISOString() },
-      { profile_id: 'b', recorded_at: new Date(2026, 9, 5, 17, 45).toISOString() },
+      { profile_id: 'a', recorded_at: '2026-10-05T08:02:00-03:00' },
+      { profile_id: 'z', recorded_at: '2026-10-05T08:03:00-03:00' },
+      { profile_id: 'b', recorded_at: '2026-10-05T17:45:00-03:00' },
     ]);
     expect(lines).toHaveLength(1 + 2 + 2 + 1);
     expect(lines[3]).toBe('3000000004112345678901051020260802');
     expect(lines[4]).toBe('3000000005100000000000051020261745');
+    expect(lines[5]).toBe('9000000006');
+  });
+
+  it('preserva as datas civis e usa Brasília para geração e batidas na virada do ano', () => {
+    const lines = buildAfdLines({
+      company, employees,
+      periodStart: new Date(2026, 11, 31),
+      periodEnd: new Date(2027, 0, 1),
+      generatedAt: new Date('2027-01-02T02:05:00Z'),
+      punches: [
+        { profile_id: 'a', recorded_at: '2027-01-01T02:59:59.900Z' },
+        { profile_id: 'a', recorded_at: '2027-01-01T03:00:00Z' },
+      ],
+    });
+    expect(lines[0].slice(-28)).toBe('3112202601012027010120272305');
+    expect(lines[3].slice(-12)).toBe('311220262359');
+    expect(lines[4].slice(-12)).toBe('010120270000');
     expect(lines[5]).toBe('9000000006');
   });
 
@@ -77,7 +94,7 @@ describe('buildAfdLines', () => {
       punches: [],
       periodStart: new Date(2026, 9, 1),
       periodEnd: new Date(2026, 9, 31),
-      generatedAt: new Date(2026, 10, 1),
+      generatedAt: new Date('2026-11-01T00:00:00-03:00'),
     });
     expect(header).toHaveLength(223);
   });
